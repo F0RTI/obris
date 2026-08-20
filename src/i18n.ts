@@ -1,0 +1,186 @@
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+
+export const resources = {
+  en: {
+    translation: {
+      app: {
+        editor: 'Editor',
+        html: 'HTML',
+        placeholder: 'Enter some rich text...',
+      },
+      toolbar: {
+        delete: 'Delete',
+        editImage: 'Edit image',
+        image: 'Insert image',
+        insert: 'Insert',
+        format: {
+          italic: 'Italic',
+          mark: 'Highlight',
+          strikethrough: 'Strikethrough',
+          underline: 'Underline',
+        },
+        color: {
+          apply: 'Apply',
+          clear: 'Clear',
+          custom: 'Custom color',
+          highlight: 'Highlight color',
+          mixed: 'Mixed',
+          none: 'No color',
+          text: 'Text color',
+          transparent: 'Transparent',
+        },
+        redo: 'Redo',
+        save: 'Save',
+        table: 'Insert table',
+        undo: 'Undo',
+        align: {
+          center: 'Center align',
+          justify: 'Justify align',
+          left: 'Left align',
+          right: 'Right align',
+        },
+        heading: {
+          h1: 'Heading H1',
+          h2: 'Heading H2',
+          h3: 'Heading H3',
+          h4: 'Heading H4',
+          h5: 'Heading H5',
+          h6: 'Heading H6',
+          p: 'Paragraph',
+          small: 'Small text',
+        },
+        imageForm: {
+          alt: 'Alt text',
+          caption: 'Caption',
+          decoding: 'Decoding',
+          editTitle: 'Edit image',
+          height: 'Height',
+          insertTitle: 'Insert image',
+          loading: 'Loading',
+          title: 'Title (title)',
+          url: 'Image URL',
+          width: 'Width',
+        },
+        link: {
+          edit: 'Edit link',
+          newTab: 'New tab',
+          remove: 'Remove',
+        },
+        tableForm: {
+          columns: 'Columns',
+          headerColumn: 'Header column',
+          headerRow: 'Header row',
+          rows: 'Rows',
+          title: 'Insert table',
+        },
+      },
+      table: {
+        clearCell: 'Clear cell',
+        colLeft: 'Col left',
+        colRight: 'Col right',
+        deleteCol: 'Delete col',
+        deleteRow: 'Delete row',
+        deleteTable: 'Delete table',
+        headerCol: 'Header col',
+        headerRow: 'Header row',
+        merge: 'Merge',
+        rowAbove: 'Row above',
+        rowBelow: 'Row below',
+        unmerge: 'Unmerge',
+      },
+    },
+  },
+  uk: {
+    translation: {
+      app: {
+        editor: 'Редактор',
+        html: 'HTML',
+        placeholder: 'Введіть текст...',
+      },
+      toolbar: {
+        delete: 'Видалити',
+        editImage: 'Редагувати зображення',
+        image: 'Додати зображення',
+        insert: 'Додати',
+        format: {
+          italic: 'Курсив',
+          mark: 'Підсвітка',
+          strikethrough: 'Закреслення',
+          underline: 'Підкреслення',
+        },
+        redo: 'Повторити',
+        save: 'Зберегти',
+        table: 'Вставити таблицю',
+        undo: 'Скасувати',
+        align: {
+          center: 'Вирівняти по центру',
+          justify: 'Вирівняти по ширині',
+          left: 'Вирівняти ліворуч',
+          right: 'Вирівняти праворуч',
+        },
+        heading: {
+          h1: 'Заголовок H1',
+          h2: 'Заголовок H2',
+          h3: 'Заголовок H3',
+          h4: 'Заголовок H4',
+          h5: 'Заголовок H5',
+          h6: 'Заголовок H6',
+          p: 'Параграф',
+          small: 'Малий текст',
+        },
+        imageForm: {
+          alt: 'Alt текст',
+          caption: 'Підпис',
+          decoding: 'Декодування',
+          editTitle: 'Редагувати зображення',
+          height: 'Висота',
+          insertTitle: 'Додати зображення',
+          loading: 'Завантаження',
+          title: 'Підказка (title)',
+          url: 'Посилання на зображення',
+          width: 'Ширина',
+        },
+        link: {
+          edit: 'Редагувати посилання',
+          newTab: 'Нова вкладка',
+          remove: 'Видалити',
+        },
+        tableForm: {
+          columns: 'Колонки',
+          headerColumn: 'Заголовок колонки',
+          headerRow: 'Заголовок рядка',
+          rows: 'Рядки',
+          title: 'Вставити таблицю',
+        },
+      },
+      table: {
+        clearCell: 'Очистити комірку',
+        colLeft: 'Колонка ліворуч',
+        colRight: 'Колонка праворуч',
+        deleteCol: 'Видалити колонку',
+        deleteRow: 'Видалити рядок',
+        deleteTable: 'Видалити таблицю',
+        headerCol: 'Заголовок колонки',
+        headerRow: 'Заголовок рядка',
+        merge: 'Обʼєднати',
+        rowAbove: 'Рядок зверху',
+        rowBelow: 'Рядок знизу',
+        unmerge: 'Розʼєднати',
+      },
+    },
+  },
+} as const;
+
+if (!i18n.isInitialized) {
+  i18n.use(initReactI18next).init({
+    fallbackLng: 'uk',
+    interpolation: {
+      escapeValue: false,
+    },
+    lng: 'uk',
+    resources,
+  });
+}
+
+export default i18n;

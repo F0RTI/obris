@@ -1,0 +1,21 @@
+@use 'sass:math';
+
+/* Bootstrap-compatible grid primitives used by the editor and exported markup. */
+.ob-input {
+  .row {
+    --bs-gutter-x: 1.5rem;
+    --bs-gutter-y: 0;
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: calc(-1 * var(--bs-gutter-y));
+    margin-right: calc(-.5 * var(--bs-gutter-x));
+    margin-left: calc(-.5 * var(--bs-gutter-x));
+  }
+  .row > * { box-sizing: border-box; flex-shrink: 0; width: 100%; max-width: 100%; padding-right: calc(var(--bs-gutter-x) * .5); padding-left: calc(var(--bs-gutter-x) * .5); margin-top: var(--bs-gutter-y); }
+  .col { flex: 1 0 0%; }
+  @for $i from 1 through 12 { .col-#{$i} { flex: 0 0 auto; width: math.percentage(math.div($i, 12)); } }
+  @each $size, $width in (sm: 576px, md: 768px, lg: 992px, xl: 1200px, xxl: 1400px) {
+    @media (min-width: $width) { @for $i from 1 through 12 { .col-#{$size}-#{$i} { flex: 0 0 auto; width: math.percentage(math.div($i, 12)); } } }
+  }
+  @for $i from 0 through 5 { .g-#{$i}, .gx-#{$i} { --bs-gutter-x: #{.25rem * $i}; } .g-#{$i}, .gy-#{$i} { --bs-gutter-y: #{.25rem * $i}; } }
+}
