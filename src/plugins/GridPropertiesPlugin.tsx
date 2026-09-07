@@ -50,7 +50,7 @@ function getOutlineLabel(node: LexicalNode, kind: OutlineKind, number: number): 
   if (kind === 'image') return 'Зображення';
   if (kind === 'div') return 'Контейнер div';
   const text = node.getTextContent().replace(/\s+/g, ' ').trim();
-  return text ? text.slice(0, 48) : 'Текстовий блок';
+  return text ? text.slice(0, 48) : 'Пустий текстовий блок';
 }
 
 function getDocumentStructure(collapsedKeys: ReadonlySet<string>): DocumentStructureItem[] {
@@ -218,10 +218,10 @@ export default function GridPropertiesPlugin() {
 
   return (
     <>
-      <aside className="ob-grid-structure-panel" aria-label="Структура сітки">
-        <div className="ob-properties-panel-title">Структура сітки</div>
+      <aside className="ob-grid-structure-panel" aria-label="Елементи">
+        <div className="ob-properties-panel-title">Елементи</div>
         {structure.length === 0 ? (
-          <div className="ob-properties-empty">Додайте сітку, щоб побачити її структуру.</div>
+          <div className="ob-properties-empty">Поки пусто</div>
         ) : (
           <div className="ob-grid-structure-list">
             {structure.map((item) => (
@@ -237,7 +237,7 @@ export default function GridPropertiesPlugin() {
                     {collapsedKeys.has(item.key) ? '▸' : '▾'}
                   </button>
                 ) : (
-                  <span className="ob-document-structure-spacer" />
+                  <span className="ob-document-structure-spacer">T</span>
                 )}
                 <button
                   type="button"

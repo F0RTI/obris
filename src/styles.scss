@@ -154,12 +154,14 @@ h1 {
 .ob-document-structure-item {
   display: flex;
   align-items: center;
-  min-height: 32px;
   border-radius: 6px;
+  min-width: 0;
+  border: 1px solid #dbeafe;
 
   &:hover {
     background: #eff6ff;
   }
+
   &.is-selected {
     background: #dbeafe;
 
@@ -175,13 +177,25 @@ h1 {
   width: 25px;
   height: 28px;
 }
+
+.ob-document-structure-spacer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
 .ob-document-structure-toggle,
 .ob-document-structure-delete {
   border: 0;
   background: transparent;
   color: #64748b;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
 .ob-document-structure-select {
   flex: 1;
   min-width: 0;
