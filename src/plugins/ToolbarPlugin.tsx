@@ -44,6 +44,25 @@ type ToolbarProps = {
   setHtml: (html: string) => void;
 };
 
+const EXPLICIT_SPACE_MARKER = '\uE000';
+const EXPLICIT_SPACE_ENTITY = /&#x20;/gi;
+const EXPLICIT_SPACE_MARKER_ENTITY = '&#xE000;';
+
+/** Restores spaces that were explicitly written as `&#x20;` before HTML was formatted. */
+const restoreExplicitSpaces = (element: HTMLElement): void => {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let textNode: Text | null;
+
+  while ((textNode = walker.nextNode() as Text | null) !== null) {
+    if (!textNode.data.includes(EXPLICIT_SPACE_MARKER)) continue;
+
+    textNode.data = textNode.data
+      .replace(new RegExp(`${EXPLICIT_SPACE_MARKER}\\s+`, 'g'), ' ')
+      .replace(new RegExp(`\\s+${EXPLICIT_SPACE_MARKER}`, 'g'), ' ')
+      .split(EXPLICIT_SPACE_MARKER).join(' ');
+  }
+};
+
 function normalizeTopLevelNodes(nodes: LexicalNode[]): LexicalNode[] {
   const normalized: LexicalNode[] = [];
 
@@ -87,7 +106,9 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
         printWidth: 60,
         tabWidth: 2,
         useTabs: false,
-        htmlWhitespaceSensitivity: 'ignore',
+        // Respect CSS whitespace rules: block markup is formatted cleanly,
+        // while spaces within normal inline text remain significant.
+        htmlWhitespaceSensitivity: 'css',
       });
     } catch {
       return code;
@@ -112,9 +133,19 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
 
       setMode('html');
     } else {
+      // Keep explicit spaces separate while formatting, then restore them
+      // before inserting. This preserves `&#x20;` at the edges of inline text.
+      const htmlWithSpaceMarkers = html.replace(EXPLICIT_SPACE_ENTITY, EXPLICIT_SPACE_MARKER_ENTITY);
+      const formattedWithSpaceMarkers = await formatHtml(htmlWithSpaceMarkers);
+      const formatted = formattedWithSpaceMarkers
+        .split(EXPLICIT_SPACE_MARKER).join('&#x20;')
+        .replace(/&#xe000;/gi, '&#x20;');
+      setHtml(formatted);
+
       editor.update(() => {
         const parser = new DOMParser();
-        const dom = parser.parseFromString(html, 'text/html');
+        const dom = parser.parseFromString(formattedWithSpaceMarkers, 'text/html');
+        restoreExplicitSpaces(dom.body);
 
         const nodes = normalizeTopLevelNodes($generateNodesFromDOM(editor, dom.body));
 
