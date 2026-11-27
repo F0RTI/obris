@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   $createNodeSelection,
@@ -84,6 +84,7 @@ function getDocumentStructure(collapsedKeys: ReadonlySet<string>): DocumentStruc
 export default function GridPropertiesPlugin() {
   const [editor] = useLexicalComposerContext();
   const [selected, setSelected] = useState<Selected>(null);
+  const selectedKeyRef = useRef<string | null>(null);
   const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(() => new Set());
   const [structure, setStructure] = useState<DocumentStructureItem[]>([]);
 
@@ -98,6 +99,7 @@ export default function GridPropertiesPlugin() {
             : null;
         const kind = node ? getOutlineKind(node) : null;
         setSelected(node && kind ? { key: node.getKey(), kind } : null);
+        selectedKeyRef.current = node && kind ? node.getKey() : null;
         setStructure(getDocumentStructure(collapsedKeys));
       });
     const removeUpdate = editor.registerUpdateListener(update);
@@ -115,6 +117,7 @@ export default function GridPropertiesPlugin() {
       const selection = $createNodeSelection();
       selection.add(node.getKey());
       $setSelection(selection);
+      selectedKeyRef.current = node.getKey();
       setSelected({ key: node.getKey(), kind: item.kind });
     });
   };
@@ -157,29 +160,58 @@ export default function GridPropertiesPlugin() {
   );
 
   useEffect(() => {
-    const onMouseDown = (event: MouseEvent) => {
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
 
       if (target.closest('.ob-grid-column-drag-handle')) return;
-      const handle = target.closest('.ob-grid-row-handle');
-      const gridElement = handle?.closest('.ob-grid-row') ?? (target.matches('.ob-grid-row, .ob-grid-column') ? target : null);
-      if (!gridElement) return;
+
+      const rootElement = editor.getRootElement();
+      if (!rootElement || !rootElement.contains(target)) return;
+
+      const elements: HTMLElement[] = [];
+      let current: HTMLElement | null = target;
+      while (current && current !== rootElement) {
+        if (current.matches('.ob-grid-row, .ob-grid-column, .editor-div')) {
+          elements.unshift(current);
+        }
+        current = current.parentElement;
+      }
+      if (elements.length === 0) return;
+
+      // Click runs after the browser and Lexical have placed the text caret.
+      // Setting NodeSelection here makes the selected container the final state.
+      event.preventDefault();
 
       editor.update(() => {
-        const node = $getNearestNodeFromDOMNode(gridElement);
-        if (!(node instanceof BootstrapRowNode || node instanceof BootstrapColumnNode)) return;
-        event.preventDefault();
+        const nodes = elements
+          .map((element) => $getNearestNodeFromDOMNode(element))
+          .filter((node): node is BootstrapRowNode | BootstrapColumnNode | DivNode =>
+            node instanceof BootstrapRowNode || node instanceof BootstrapColumnNode || node instanceof DivNode,
+          );
+        if (nodes.length === 0) return;
+
+        // Select the closest container by default (normally a column or div).
+        // The row handle selects the row; Ctrl/Cmd selects the direct parent.
+        const selectedIndex = nodes.findIndex((node) => node.getKey() === selectedKeyRef.current);
+        const shouldSelectParent = (event.ctrlKey || event.metaKey) && selectedIndex > 0;
+        const node = shouldSelectParent ? nodes[selectedIndex - 1] : nodes[nodes.length - 1];
+        const kind = getOutlineKind(node);
+        if (!kind) return;
+
         const selection = $createNodeSelection();
         selection.add(node.getKey());
         $setSelection(selection);
-        setSelected({ key: node.getKey(), kind: node instanceof BootstrapRowNode ? 'row' : 'column' });
+        selectedKeyRef.current = node.getKey();
+        setSelected({ key: node.getKey(), kind });
       });
     };
 
     return editor.registerRootListener((rootElement, previousRootElement) => {
-      previousRootElement?.removeEventListener('mousedown', onMouseDown, true);
-      rootElement?.addEventListener('mousedown', onMouseDown, true);
+      previousRootElement?.removeEventListener('click', onClick);
+      rootElement?.addEventListener('click', onClick);
     });
   }, [editor]);
 

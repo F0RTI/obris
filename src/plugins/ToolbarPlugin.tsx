@@ -26,6 +26,7 @@ import TextAlign from '../components/TextAlign';
 import HeadingSelect from '../components/HeadingSelect';
 import List from '../components/List';
 import TextCase from '../components/TextCase';
+import Format from '../components/Format';
 import InsertGrid from '../components/InsertGrid';
 import { closeEditorOverlays } from '../editorUiEvents';
 
@@ -313,6 +314,8 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
           <TextCase type="lower" icon="ob-case-lower" />
           <TextCase type="upper" icon="ob-case-upper" />
           <TextCase type="sentence" icon="ob-case-sentence" />
+          <Divider />
+          <Format />
           {/* <button onClick={insertAlert} className="ob-toolbar-item">
             Alert
           </button> */}

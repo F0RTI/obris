@@ -67,6 +67,69 @@ function removeHyphenMarker(element: Element): void {
   }
 }
 
+type WordListInfo = { type: 'ol' | 'ul'; level: number; marker: Element | null };
+
+function getWordListInfo(element: Element): WordListInfo | null {
+  const style = element.getAttribute('style') ?? '';
+  const className = element.getAttribute('class') ?? '';
+  if (!/mso-list\s*:/i.test(style) && !/\bMsoListParagraph/i.test(className)) return null;
+
+  const marker = Array.from(element.querySelectorAll('span')).find((span) =>
+    /mso-list\s*:\s*ignore/i.test(span.getAttribute('style') ?? ''),
+  ) ?? null;
+  const markerText = marker?.textContent?.replace(/\u00a0/g, ' ').trim() ?? '';
+  const level = Number(style.match(/\blevel\s*(\d+)/i)?.[1] ?? 1);
+  const type = /^(?:\d+|[a-z]+)[.)]/i.test(markerText) ? 'ol' : 'ul';
+
+  return { type, level: Math.max(1, level), marker };
+}
+
+/** Converts Word's list paragraphs into semantic HTML lists before Lexical imports them. */
+function convertWordListParagraphs(body: HTMLElement): void {
+  const blocks = Array.from(body.children);
+
+  for (let index = 0; index < blocks.length;) {
+    const first = blocks[index];
+    const parent = first.parentNode;
+    if (!getWordListInfo(first) || !parent) {
+      index += 1;
+      continue;
+    }
+
+    const fragment = document.createDocumentFragment();
+    const stack: { list: HTMLOListElement | HTMLUListElement; lastItem: HTMLLIElement; type: 'ol' | 'ul' }[] = [];
+
+    while (index < blocks.length) {
+      const block = blocks[index];
+      const info = getWordListInfo(block);
+      if (!info) break;
+
+      const level = Math.min(info.level, stack.length + 1);
+      let entry = stack[level - 1];
+      if (!entry || entry.type !== info.type) {
+        stack.length = level - 1;
+        const list = document.createElement(info.type);
+        const parent = level === 1 ? fragment : stack[level - 2].lastItem;
+        parent.append(list);
+        entry = { list, lastItem: document.createElement('li'), type: info.type };
+        stack.push(entry);
+      } else {
+        stack.length = level;
+      }
+
+      const item = document.createElement('li');
+      info.marker?.remove();
+      item.append(...Array.from(block.childNodes));
+      entry.list.append(item);
+      entry.lastItem = item;
+      block.remove();
+      index += 1;
+    }
+
+    parent.insertBefore(fragment, blocks[index] ?? null);
+  }
+}
+
 /** Turns consecutive dash-prefixed Word paragraphs into a semantic HTML list without flattening their content. */
 function convertHyphenParagraphsToLists(body: HTMLElement): void {
   const blocks = Array.from(body.children);
@@ -112,7 +175,9 @@ export default function HyphenListPastePlugin() {
 
         const html = event.clipboardData?.getData('text/html') ?? '';
         const text = event.clipboardData?.getData('text/plain') ?? '';
-        if (!hasHyphenListItems(text)) {
+        const dom = html.trim() !== '' ? new DOMParser().parseFromString(html, 'text/html') : null;
+        const hasWordLists = dom && Array.from(dom.body.children).some((block) => getWordListInfo(block) !== null);
+        if (!hasHyphenListItems(text) && !hasWordLists) {
           return false;
         }
 
@@ -124,7 +189,8 @@ export default function HyphenListPastePlugin() {
           }
 
           if (html.trim() !== '') {
-            const dom = new DOMParser().parseFromString(html, 'text/html');
+            if (!dom) return;
+            convertWordListParagraphs(dom.body);
             convertHyphenParagraphsToLists(dom.body);
             selection.insertNodes(normalizeTopLevelNodes($generateNodesFromDOM(editor, dom.body)));
             return;
