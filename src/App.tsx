@@ -410,7 +410,7 @@ export default function App({ locale = 'uk' }: AppProps) {
 
   return (
     <LexicalComposer initialConfig={editorConfig}>
-      <div className="ob-container">
+      <div className="ob-container" data-mode={mode}>
         <ToolbarPlugin mode={mode} setMode={setMode} html={html} setHtml={setHtml} />
 
         <div className="ob-inner">
@@ -458,7 +458,8 @@ export default function App({ locale = 'uk' }: AppProps) {
             <>
               <CodeMirror
                 value={html}
-                height="300px"
+                className="ob-code-editor"
+                height="100%"
                 autoFocus
                 extensions={[htmlLang(), EditorView.lineWrapping, keymap.of(defaultKeymap)]}
                 onChange={(value) => setHtml(value)}

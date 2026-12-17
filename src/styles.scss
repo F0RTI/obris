@@ -94,6 +94,28 @@ h1 {
   padding-bottom: 30px;
 }
 
+.ob-container[data-mode='html'] {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+
+  .ob-toolbar {
+    position: relative;
+    flex: none;
+  }
+
+  .ob-inner {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .ob-code-editor {
+    height: 100%;
+  }
+}
+
 .ob-properties-panel {
   position: fixed;
   right: 18px;

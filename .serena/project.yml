@@ -1,0 +1,13 @@
+project_name: obris
+encoding: utf-8
+ignore_all_files_in_gitignore: true
+ignored_paths:
+  - vite.config.zip
+language_servers:
+  - typescript
+  - html
+  - scss
+ls_workspace_folders:
+  - .
+read_only: false
+initial_prompt: ''
