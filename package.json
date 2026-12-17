@@ -4,7 +4,7 @@
   "version": "0.41.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "start": "vite",
     "monorepo:dev": "vite -c vite.config.monorepo.ts",
     "build": "tsc && vite build",
     "preview": "vite preview"
