@@ -6,7 +6,7 @@ import { $createParagraphNode, $createTextNode, $getSelection, $isDecoratorNode,
 import type { LexicalNode } from 'lexical';
 
 // A backslash is accepted because some Word/Markdown pipelines escape a dash as `\-`.
-const HYPHEN_LIST_ITEM = /^[^\S\r\n]*(?:\\?[-\u2013\u2014])\s+(.+?)\s*$/;
+const HYPHEN_LIST_ITEM = /^[^\S\r\n]*(?:\\?[-\u2013\u2014])\s+(\S.*?)\s*$/;
 
 function hasHyphenListItems(text: string): boolean {
   return text.split(/\r\n?|\n/).some((line) => HYPHEN_LIST_ITEM.test(line));
@@ -161,7 +161,20 @@ function convertHyphenParagraphsToLists(body: HTMLElement): void {
   }
 }
 
-/** Converts plain-text Word lists written with a dash into native unordered lists. */
+function removeBlankListItems(body: HTMLElement): boolean {
+  let changed = false;
+  for (const item of Array.from(body.querySelectorAll('ul > li, ol > li')).reverse()) {
+    if (item.textContent?.trim() || item.querySelector('img, svg, video, audio, iframe, table, ul, ol, input, hr')) {
+      continue;
+    }
+    const list = item.parentElement;
+    item.remove();
+    if (list && !list.children.length && !list.textContent?.trim()) list.remove();
+    changed = true;
+  }
+  return changed;
+}
+
 export default function HyphenListPastePlugin() {
   const [editor] = useLexicalComposerContext();
 
@@ -177,7 +190,13 @@ export default function HyphenListPastePlugin() {
         const text = event.clipboardData?.getData('text/plain') ?? '';
         const dom = html.trim() !== '' ? new DOMParser().parseFromString(html, 'text/html') : null;
         const hasWordLists = dom && Array.from(dom.body.children).some((block) => getWordListInfo(block) !== null);
-        if (!hasHyphenListItems(text) && !hasWordLists) {
+        const convertLists = hasWordLists || hasHyphenListItems(text);
+        if (dom && convertLists) {
+          convertWordListParagraphs(dom.body);
+          convertHyphenParagraphsToLists(dom.body);
+        }
+        const removedBlankItems = dom && removeBlankListItems(dom.body);
+        if (!convertLists && !removedBlankItems) {
           return false;
         }
 
@@ -188,10 +207,7 @@ export default function HyphenListPastePlugin() {
             return;
           }
 
-          if (html.trim() !== '') {
-            if (!dom) return;
-            convertWordListParagraphs(dom.body);
-            convertHyphenParagraphsToLists(dom.body);
+          if (dom) {
             selection.insertNodes(normalizeTopLevelNodes($generateNodesFromDOM(editor, dom.body)));
             return;
           }
