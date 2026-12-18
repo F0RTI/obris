@@ -51,12 +51,13 @@ import {
 import ExampleTheme from './ExampleTheme';
 import ToolbarPlugin from './plugins/ToolbarPlugin';
 import TreeViewPlugin from './plugins/TreeViewPlugin';
-import TableActionsPlugin from './plugins/TableActionsPlugin';
+import { exportResponsiveTable } from './tableHtml';
 import BlockDragDropPlugin from './plugins/BlockDragDropPlugin';
 import { parseAllowedColor, parseAllowedFontSize } from './styleConfig';
 import SmallNode from './nodes/SmallNode';
 import DivNode from './nodes/DivNode';
 import { BootstrapColumnNode, BootstrapRowNode, $createBootstrapColumnNode, $createBootstrapRowNode } from './nodes/BootstrapGridNodes';
+import DocumentEndPlugin from './plugins/DocumentEndPlugin';
 import GridPropertiesPlugin from './plugins/GridPropertiesPlugin';
 import ColumnDragDropPlugin from './plugins/ColumnDragDropPlugin';
 import ImageNode from './nodes/ImageNode';
@@ -100,6 +101,7 @@ const removeStylesExportDOM = (editor: LexicalEditor, target: LexicalNode): DOME
 
 const exportMap: DOMExportOutputMap = new Map<Klass<LexicalNode>, (editor: LexicalEditor, target: LexicalNode) => DOMExportOutput>([
   [ParagraphNode, removeStylesExportDOM],
+  [TableNode, exportResponsiveTable],
   [HeadingNode, removeStylesExportDOM],
   [ListNode, removeStylesExportDOM],
   [LinkNode, removeStylesExportDOM],
@@ -287,20 +289,17 @@ const constructImportMap = (): DOMConversionMap => {
     };
   }
 
-  importMap.p = () => ({
-    conversion: (node: HTMLElement) => {
-      const hasOnlyFigure = node.children.length === 1 && node.children[0].tagName === 'FIGURE';
-
-      if (hasOnlyFigure) {
-        return {
-          node: null, // ❗ прибираємо paragraph
-        };
-      }
-
-      return null; // стандартна поведінка
-    },
-    priority: 1,
-  });
+  const importParagraph = ParagraphNode.importDOM()?.p;
+  importMap.p = (element) => {
+    const onlyFigure = element.children.length === 1 && element.children[0].tagName === 'FIGURE';
+    if (!onlyFigure && importParagraph && element.parentElement?.matches('.col, [class^="col-"], [class*=" col-"]')) {
+      return importParagraph(element);
+    }
+    return {
+      conversion: () => (onlyFigure ? { node: null } : null),
+      priority: 1,
+    };
+  };
 
   importMap.mark = () => ({
     conversion: () => ({
@@ -335,6 +334,7 @@ const constructImportMap = (): DOMConversionMap => {
       }
 
       const attrs = getImageAttrs(image);
+      if (attrs['data-image-align'] && node.style.width.endsWith('%')) attrs.width = node.style.width;
 
       const figcaption = node.querySelector(':scope > figcaption');
       const caption = figcaption?.textContent?.trim() ?? '';
@@ -416,19 +416,21 @@ export default function App({ locale = 'uk' }: AppProps) {
         <div className="ob-inner">
           {mode === 'editor' ? (
             <>
-              <RichTextPlugin
-                contentEditable={<ContentEditable className="ob-input" />}
-                aria-placeholder={t('app.placeholder')}
-                placeholder={<div className="editor-placeholder">{t('app.placeholder')}</div>}
-                ErrorBoundary={LexicalErrorBoundary}
-              />
-              <TablePlugin hasCellMerge hasCellBackgroundColor={false} />
+              <div className="ob-document-page">
+                <RichTextPlugin
+                  contentEditable={<ContentEditable className="ob-input" />}
+                  aria-placeholder={t('app.placeholder')}
+                  placeholder={<div className="editor-placeholder">{t('app.placeholder')}</div>}
+                  ErrorBoundary={LexicalErrorBoundary}
+                />
+              </div>
+              <TablePlugin hasHorizontalScroll hasCellMerge hasCellBackgroundColor={false} />
               <HistoryPlugin />
               <FloatingToolbarPlugin />
               <BlockDragDropPlugin />
               <ColumnDragDropPlugin />
+              <DocumentEndPlugin />
               <GridPropertiesPlugin />
-              <TableActionsPlugin />
               <AutoFocusPlugin />
               <TreeViewPlugin />
               <ListPlugin />

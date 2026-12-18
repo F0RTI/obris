@@ -41,10 +41,10 @@ export default {
     underline: 'editor-text-underline',
     underlineStrikethrough: 'editor-text-underlineStrikethrough',
   },
-  table: 'editor-table',
+  table: 'editor-table table table-bordered',
   tableCell: 'editor-tableCell',
   tableCellSelected: 'editor-tableCellSelected',
   tableCellHeader: 'editor-tableCellHeader',
   tableSelection: 'editor-tableSelection',
-  tableScrollableWrapper: 'editor-table-scroll-wrapper',
+  tableScrollableWrapper: 'editor-table-scroll-wrapper table-responsive',
 };

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { INSERT_TABLE_COMMAND, type InsertTableCommandPayloadHeaders } from '@lexical/table';
+import { $getRoot, $isParagraphNode } from 'lexical';
+import { $createTableNodeWithDimensions, $isTableNode, INSERT_TABLE_COMMAND, type InsertTableCommandPayloadHeaders } from '@lexical/table';
+import { $getSelectedImage } from '../nodes/ImageNode';
 import { useTranslation } from 'react-i18next';
 import Popover from './Popover';
 
@@ -20,10 +22,26 @@ export default function InsertTable() {
       rows: headerRow,
     };
 
-    editor.dispatchCommand(INSERT_TABLE_COMMAND, {
-      columns,
-      includeHeaders,
-      rows,
+    editor.update(() => {
+      const image = $getSelectedImage();
+      if (image) {
+        const table = $createTableNodeWithDimensions(Number(rows), Number(columns), includeHeaders);
+        image.insertAfter(table);
+        table.selectStart();
+        return;
+      }
+      const root = $getRoot();
+      const previousLast = root.getLastChild();
+      if (!editor.dispatchCommand(INSERT_TABLE_COMMAND, { columns, includeHeaders, rows })) return;
+
+      // Lexical splits the current paragraph at the caret. Keep existing blocks and any text after the split.
+      const tail = root.getLastChild();
+      if (!$isParagraphNode(tail) || !tail.isEmpty() || tail.is(previousLast)) return;
+      const table = tail.getPreviousSibling();
+      if ($isTableNode(table)) {
+        table.selectStart();
+        tail.remove();
+      }
     });
 
     setIsOpen(false);

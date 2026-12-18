@@ -15,6 +15,7 @@ import Bold from '../components/Bold';
 import Italic from '../components/Italic';
 import InsertImage from '../components/InsertImage';
 import InsertTable from '../components/InsertTable';
+import { prepareTables } from '../tableHtml';
 import Mark from '../components/Mark';
 import Quote from '../components/Quote';
 import TextColor from '../components/TextColor';
@@ -87,10 +88,8 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
   const toolbarRef = useRef(null);
   const lastOverlayCloseScrollPositionRef = useRef(0);
   const lastFloatingToolbarCloseScrollPositionRef = useRef(0);
-  const lastImageToolbarCloseScrollPositionRef = useRef(0);
   const lastOverlayCloseScrollPositionsRef = useRef(new WeakMap<EventTarget, number>());
   const lastFloatingToolbarCloseScrollPositionsRef = useRef(new WeakMap<EventTarget, number>());
-  const lastImageToolbarCloseScrollPositionsRef = useRef(new WeakMap<EventTarget, number>());
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
@@ -147,6 +146,7 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
         const parser = new DOMParser();
         const dom = parser.parseFromString(formattedWithSpaceMarkers, 'text/html');
         restoreExplicitSpaces(dom.body);
+        prepareTables(dom.body);
 
         const nodes = normalizeTopLevelNodes($generateNodesFromDOM(editor, dom.body));
 
@@ -169,10 +169,8 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
   useEffect(() => {
     const overlayScrollThreshold = 80;
     const floatingToolbarScrollThreshold = 180;
-    const imageToolbarScrollThreshold = 180;
     lastOverlayCloseScrollPositionRef.current = window.scrollY;
     lastFloatingToolbarCloseScrollPositionRef.current = window.scrollY;
-    lastImageToolbarCloseScrollPositionRef.current = window.scrollY;
 
     const onScroll = (event: Event) => {
       const target = event.target;
@@ -189,9 +187,6 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
       const previousFloatingToolbarScrollPosition = isElementTarget
         ? (lastFloatingToolbarCloseScrollPositionsRef.current.get(target) ?? 0)
         : lastFloatingToolbarCloseScrollPositionRef.current;
-      const previousImageToolbarScrollPosition = isElementTarget
-        ? (lastImageToolbarCloseScrollPositionsRef.current.get(target) ?? 0)
-        : lastImageToolbarCloseScrollPositionRef.current;
 
       if (Math.abs(nextScrollPosition - previousOverlayScrollPosition) >= overlayScrollThreshold) {
         if (isElementTarget) {
@@ -213,15 +208,6 @@ export default function ToolbarPlugin({ mode, setMode, html, setHtml }: ToolbarP
         closeEditorOverlays('floating-toolbar');
       }
 
-      if (Math.abs(nextScrollPosition - previousImageToolbarScrollPosition) >= imageToolbarScrollThreshold) {
-        if (isElementTarget) {
-          lastImageToolbarCloseScrollPositionsRef.current.set(target, nextScrollPosition);
-        } else {
-          lastImageToolbarCloseScrollPositionRef.current = nextScrollPosition;
-        }
-
-        closeEditorOverlays('image-toolbar');
-      }
     };
 
     window.addEventListener('scroll', onScroll, true);

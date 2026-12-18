@@ -3,6 +3,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $createParagraphNode, $getSelection, $isRangeSelection } from 'lexical';
 import { $createBootstrapColumnNode, $createBootstrapRowNode } from '../nodes/BootstrapGridNodes';
 import Popover from './Popover';
+import { $getSelectedImage } from '../nodes/ImageNode';
 
 export default function InsertGrid() {
   const [editor] = useLexicalComposerContext();
@@ -20,7 +21,14 @@ export default function InsertGrid() {
         row.append(column);
       }
       const selection = $getSelection();
-      if ($isRangeSelection(selection)) selection.insertNodes([row]);
+      const image = $getSelectedImage();
+      if (image) {
+        image.insertAfter(row);
+        row.selectStart();
+      } else if ($isRangeSelection(selection)) {
+        selection.insertNodes([row]);
+        row.selectStart();
+      }
     });
     setOpen(false);
   };

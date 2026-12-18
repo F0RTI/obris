@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 const CLOSE_EDITOR_OVERLAYS_EVENT = 'obris:close-editor-overlays';
 
-export type CloseEditorOverlaysTarget = 'all' | 'overlays' | 'floating-toolbar' | 'image-toolbar';
+export type CloseEditorOverlaysTarget = 'all' | 'overlays' | 'floating-toolbar';
 
 type CloseEditorOverlaysDetail = {
   target: CloseEditorOverlaysTarget;

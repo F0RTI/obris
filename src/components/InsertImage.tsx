@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   $createNodeSelection,
@@ -8,17 +7,15 @@ import {
   $getNodeByKey,
   $getSelection,
   $isNodeSelection,
-  $isRangeSelection,
   $insertNodes,
   $setSelection,
   COMMAND_PRIORITY_LOW,
   KEY_ENTER_COMMAND,
-  SELECTION_CHANGE_COMMAND,
+  SKIP_DOM_SELECTION_TAG,
 } from 'lexical';
 import { useTranslation } from 'react-i18next';
 import Popover from './Popover';
-import ImageNode from '../nodes/ImageNode';
-import { useCloseEditorOverlays } from '../editorUiEvents';
+import ImageNode, { $getSelectedImage } from '../nodes/ImageNode';
 
 function trimOrEmpty(value: string): string {
   return value.trim();
@@ -54,195 +51,11 @@ function buildImageAttrs({
   );
 }
 
-function getSingleSelectedImageKey(): string | null {
-  const selection = $getSelection();
-
-  if ($isNodeSelection(selection)) {
-    const nodes = selection.getNodes();
-    if (nodes.length !== 1) {
-      return null;
-    }
-
-    const [node] = nodes;
-    return node instanceof ImageNode ? node.getKey() : null;
-  }
-
-  if ($isRangeSelection(selection)) {
-    const nodes = selection.getNodes();
-    if (nodes.length !== 1) {
-      return null;
-    }
-
-    const [node] = nodes;
-    return node instanceof ImageNode ? node.getKey() : null;
-  }
-
-  return null;
-}
-
 export default function InsertImage() {
   const [editor] = useLexicalComposerContext();
   const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [editingImageKey, setEditingImageKey] = useState<string | null>(null);
-  const [activeImageKey, setActiveImageKey] = useState<string | null>(null);
-  const [toolbarPosition, setToolbarPosition] = useState({ left: 0, top: 0 });
-  const [src, setSrc] = useState('');
-  const [alt, setAlt] = useState('');
-  const [width, setWidth] = useState('');
-  const [height, setHeight] = useState('');
-  const [title, setTitle] = useState('');
-  const [loading, setLoading] = useState('lazy');
-  const [decoding, setDecoding] = useState('async');
-  const [caption, setCaption] = useState('');
-
-  useCloseEditorOverlays((target) => {
-    if (target === 'all' || target === 'image-toolbar') {
-      setActiveImageKey(null);
-    }
-  });
-
-  useEffect(() => {
-    return () => {
-      setActiveImageKey(null);
-    };
-  }, []);
-
-  const resetForm = () => {
-    setEditingImageKey(null);
-    setSrc('');
-    setAlt('');
-    setWidth('');
-    setHeight('');
-    setTitle('');
-    setLoading('lazy');
-    setDecoding('async');
-    setCaption('');
-  };
-
-  const close = () => {
-    setIsOpen(false);
-    setEditingImageKey(null);
-  };
-
-  const fillFormFromNode = (node: ImageNode) => {
-    const attrs = node.getAttrs();
-    setEditingImageKey(node.getKey());
-    setSrc(attrs.src ?? '');
-    setAlt(attrs.alt ?? '');
-    setWidth(attrs.width ?? '');
-    setHeight(attrs.height ?? '');
-    setTitle(attrs.title ?? '');
-    setLoading(attrs.loading ?? 'lazy');
-    setDecoding(attrs.decoding ?? 'async');
-    setCaption(node.getCaption());
-  };
-
-  const loadFormFromKey = (imageKey: string) => {
-    editor.read(() => {
-      const node = $getNodeByKey(imageKey);
-      if (node instanceof ImageNode) {
-        fillFormFromNode(node);
-      }
-    });
-  };
-
-  const updateToolbarPosition = (imageKey: string | null) => {
-    if (!imageKey) {
-      return;
-    }
-
-    const element = editor.getElementByKey(imageKey);
-    if (!element) {
-      return;
-    }
-
-    const rect = element.getBoundingClientRect();
-    setToolbarPosition({
-      left: rect.left + window.scrollX + rect.width / 2,
-      top: rect.top + window.scrollY - 46,
-    });
-  };
-
-  const openInsertModal = () => {
-    resetForm();
-    setIsOpen(true);
-  };
-
-  const openEditModal = (imageKey: string) => {
-    loadFormFromKey(imageKey);
-    setIsOpen(true);
-  };
-
-  const saveImage = () => {
-    const attrs = buildImageAttrs({ alt, decoding, height, loading, src, title, width });
-
-    if (!attrs.src) {
-      return;
-    }
-
-    editor.update(() => {
-      if (editingImageKey) {
-        const node = $getNodeByKey(editingImageKey);
-        if (node instanceof ImageNode) {
-          node.setAttrs(attrs);
-          node.setCaption(trimOrEmpty(caption));
-          return;
-        }
-      }
-
-      const imageNode = new ImageNode(attrs, trimOrEmpty(caption));
-      const paragraphNode = $createParagraphNode();
-      $insertNodes([imageNode, paragraphNode]);
-      paragraphNode.select();
-    });
-
-    close();
-    resetForm();
-  };
-
-  const deleteImageByKey = (imageKey: string | null) => {
-    if (!imageKey) {
-      return;
-    }
-
-    editor.update(() => {
-      const node = $getNodeByKey(imageKey);
-      if (!(node instanceof ImageNode)) {
-        return;
-      }
-
-      const parent = node.getParentOrThrow();
-      const nextSibling = node.getNextSibling();
-      const prevSibling = node.getPreviousSibling();
-      node.remove();
-
-      if (nextSibling) {
-        nextSibling.selectStart();
-        return;
-      }
-
-      if (prevSibling) {
-        prevSibling.selectEnd();
-        return;
-      }
-
-      const paragraphNode = $createParagraphNode();
-      parent.append(paragraphNode);
-      paragraphNode.select();
-    });
-
-    if (editingImageKey === imageKey) {
-      close();
-      resetForm();
-    }
-
-    if (activeImageKey === imageKey) {
-      setActiveImageKey(null);
-    }
-  };
-
   useEffect(() => {
     return editor.registerRootListener((rootElement, prevRootElement) => {
       const onClick = (event: MouseEvent) => {
@@ -278,67 +91,6 @@ export default function InsertImage() {
   }, [editor]);
 
   useEffect(() => {
-    if (!activeImageKey) {
-      return;
-    }
-
-    const onMouseDown = (event: MouseEvent) => {
-      const target = event.target;
-
-      if (!(target instanceof Element)) {
-        setActiveImageKey(null);
-        return;
-      }
-
-      if (target.closest('.ob-image-toolbar, .ob-popover, figure, img')) {
-        return;
-      }
-
-      setActiveImageKey(null);
-    };
-
-    document.addEventListener('mousedown', onMouseDown, true);
-
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown, true);
-    };
-  }, [activeImageKey]);
-
-  useEffect(() => {
-    return editor.registerCommand(
-      SELECTION_CHANGE_COMMAND,
-      () => {
-        editor.read(() => {
-          const imageKey = getSingleSelectedImageKey();
-          setActiveImageKey(imageKey);
-          if (imageKey) {
-            updateToolbarPosition(imageKey);
-          }
-        });
-        return false;
-      },
-      COMMAND_PRIORITY_LOW,
-    );
-  }, [editor]);
-
-  useEffect(() => {
-    if (!activeImageKey) {
-      return;
-    }
-
-    updateToolbarPosition(activeImageKey);
-
-    const sync = () => updateToolbarPosition(activeImageKey);
-    window.addEventListener('resize', sync);
-    window.addEventListener('scroll', sync, true);
-
-    return () => {
-      window.removeEventListener('resize', sync);
-      window.removeEventListener('scroll', sync, true);
-    };
-  }, [activeImageKey, editor]);
-
-  useEffect(() => {
     return editor.registerCommand(
       KEY_ENTER_COMMAND,
       (event) => {
@@ -370,97 +122,229 @@ export default function InsertImage() {
 
   return (
     <>
-      <button className="ob-toolbar-item" ref={buttonRef} onClick={openInsertModal} aria-label={t('toolbar.image')}>
+      <button className="ob-toolbar-item" ref={buttonRef} onClick={() => setIsOpen(true)} aria-label={t('toolbar.image')}>
         <i className="ob-icon image" />
       </button>
-
-      <Popover
-        open={isOpen}
-        onClose={close}
-        width={380}
-        position={editingImageKey ? 'center' : 'below'}
-        anchorRef={editingImageKey ? undefined : buttonRef}
-      >
-        <div className="ob-popover-section">
-          <div className="ob-popover-title">{editingImageKey ? t('toolbar.imageForm.editTitle') : t('toolbar.imageForm.insertTitle')}</div>
-
-          <label>
-            <span>{t('toolbar.imageForm.url')}</span>
-            <input type="text" value={src} onChange={(event) => setSrc(event.target.value)} placeholder="/assets/images/news/news-1.webp" />
-          </label>
-
-          <label>
-            <span>{t('toolbar.imageForm.alt')}</span>
-            <input type="text" value={alt} onChange={(event) => setAlt(event.target.value)} placeholder={t('toolbar.imageForm.alt')} />
-          </label>
-
-          <label>
-            <span>{t('toolbar.imageForm.caption')}</span>
-            <input type="text" value={caption} onChange={(event) => setCaption(event.target.value)} placeholder={t('toolbar.imageForm.caption')} />
-          </label>
-
-          <label>
-            <span>{t('toolbar.imageForm.title')}</span>
-            <input type="text" value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('toolbar.imageForm.title')} />
-          </label>
-
-          <div className="ob-grid-2">
-            <label>
-              <span>{t('toolbar.imageForm.width')}</span>
-              <input type="text" value={width} onChange={(event) => setWidth(event.target.value)} placeholder="640, 50%, auto" />
-            </label>
-            <label>
-              <span>{t('toolbar.imageForm.height')}</span>
-              <input type="text" value={height} onChange={(event) => setHeight(event.target.value)} placeholder="360, 50%, auto" />
-            </label>
-          </div>
-
-          <div className="ob-grid-2">
-            <label>
-              <span>{t('toolbar.imageForm.loading')}</span>
-              <select value={loading} onChange={(event) => setLoading(event.target.value)}>
-                <option value="lazy">lazy</option>
-                <option value="eager">eager</option>
-              </select>
-            </label>
-            <label>
-              <span>{t('toolbar.imageForm.decoding')}</span>
-              <select value={decoding} onChange={(event) => setDecoding(event.target.value)}>
-                <option value="async">async</option>
-                <option value="sync">sync</option>
-                <option value="auto">auto</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="ob-popover-actions">
-            <button onClick={saveImage} disabled={!trimOrEmpty(src)}>
-              {editingImageKey ? t('toolbar.save') : t('toolbar.insert')}
-            </button>
-            {editingImageKey ? <button onClick={() => deleteImageByKey(editingImageKey)}>{t('toolbar.delete')}</button> : null}
-          </div>
-        </div>
+      <Popover open={isOpen} onClose={() => setIsOpen(false)} width={380} position="below" anchorRef={buttonRef}>
+        {isOpen && <ImageForm onInsert={() => setIsOpen(false)} />}
       </Popover>
+    </>
+  );
+}
 
-      {activeImageKey
-        ? createPortal(
-            <div
-              className="ob-floating-toolbar ob-image-toolbar"
-              style={{
-                left: toolbarPosition.left,
-                top: toolbarPosition.top,
+export function ImageForm({ editingImageKey, onInsert }: { editingImageKey?: string; onInsert?: () => void }) {
+  const [editor] = useLexicalComposerContext();
+  const { t } = useTranslation();
+  const [keepRatio, setKeepRatio] = useState(true);
+  const [fields, setFields] = useState({
+    src: '',
+    alt: '',
+    width: '',
+    height: '',
+    title: '',
+    loading: 'lazy',
+    decoding: 'async',
+    caption: '',
+  });
+  const { src, alt, width, height, title, loading, decoding, caption } = fields;
+
+  useEffect(() => {
+    if (!editingImageKey) return;
+    const load = () =>
+      editor.getEditorState().read(() => {
+        const node = $getNodeByKey(editingImageKey);
+        if (!(node instanceof ImageNode)) return;
+        const attrs = node.getAttrs();
+        setKeepRatio(node.getKeepRatio());
+        setFields({
+          src: attrs.src ?? '',
+          alt: attrs.alt ?? '',
+          width: attrs.width ?? '',
+          height: attrs.height ?? '',
+          title: attrs.title ?? '',
+          loading: attrs.loading ?? 'lazy',
+          decoding: attrs.decoding ?? 'async',
+          caption: node.getCaption(),
+        });
+      });
+    load();
+    return editor.registerUpdateListener(({ dirtyLeaves, tags }) => {
+      if (dirtyLeaves.has(editingImageKey) && !tags.has('image-field-change')) load();
+    });
+  }, [editor, editingImageKey]);
+
+  const changeField = (field: keyof typeof fields, value: string) => {
+    setFields((previous) => ({ ...previous, [field]: value }));
+    if (!editingImageKey) return;
+    editor.update(
+      () => {
+        const node = $getNodeByKey(editingImageKey);
+        if (!(node instanceof ImageNode)) return;
+        if (field === 'caption') {
+          node.setCaption(value);
+          return;
+        }
+        const attrs = { ...node.getAttrs() };
+        if (value.trim()) attrs[field] = value.trim();
+        else delete attrs[field];
+        node.setAttrs(attrs);
+      },
+      { tag: [SKIP_DOM_SELECTION_TAG, 'image-field-change'] },
+    );
+  };
+
+  const insertImage = () => {
+    const attrs = buildImageAttrs({ alt, decoding, height, loading, src, title, width });
+
+    if (!attrs.src) {
+      return;
+    }
+
+    editor.update(() => {
+      const imageNode = new ImageNode(attrs, trimOrEmpty(caption));
+      const paragraphNode = $createParagraphNode();
+      const selected = $getSelectedImage();
+      if (selected) {
+        selected.insertAfter(imageNode);
+        imageNode.insertAfter(paragraphNode);
+      } else {
+        $insertNodes([imageNode, paragraphNode]);
+      }
+      paragraphNode.select();
+    });
+    onInsert?.();
+  };
+
+  const deleteImageByKey = (imageKey: string) => {
+    if (!imageKey) {
+      return;
+    }
+
+    editor.update(() => {
+      const node = $getNodeByKey(imageKey);
+      if (!(node instanceof ImageNode)) {
+        return;
+      }
+
+      const parent = node.getParentOrThrow();
+      const nextSibling = node.getNextSibling();
+      const prevSibling = node.getPreviousSibling();
+      node.remove();
+
+      if (nextSibling) {
+        nextSibling.selectStart();
+        return;
+      }
+
+      if (prevSibling) {
+        prevSibling.selectEnd();
+        return;
+      }
+
+      const paragraphNode = $createParagraphNode();
+      parent.append(paragraphNode);
+      paragraphNode.select();
+    });
+  };
+
+  return (
+    <div className="ob-popover-section">
+      <div className="ob-popover-title">{editingImageKey ? t('toolbar.imageForm.editTitle') : t('toolbar.imageForm.insertTitle')}</div>
+
+      <label>
+        <span>{t('toolbar.imageForm.url')}</span>
+        <input type="text" value={src} onChange={(event) => changeField('src', event.target.value)} placeholder="/assets/images/news/news-1.webp" />
+      </label>
+
+      <label>
+        <span>{t('toolbar.imageForm.alt')}</span>
+        <input type="text" value={alt} onChange={(event) => changeField('alt', event.target.value)} placeholder={t('toolbar.imageForm.alt')} />
+      </label>
+
+      <label>
+        <span>{t('toolbar.imageForm.caption')}</span>
+        <input type="text" value={caption} onChange={(event) => changeField('caption', event.target.value)} placeholder={t('toolbar.imageForm.caption')} />
+      </label>
+
+      <label>
+        <span>{t('toolbar.imageForm.title')}</span>
+        <input type="text" value={title} onChange={(event) => changeField('title', event.target.value)} placeholder={t('toolbar.imageForm.title')} />
+      </label>
+
+      <div className="ob-grid-2">
+        <label>
+          <span>{t('toolbar.imageForm.width')}</span>
+          <input type="text" value={width} onChange={(event) => changeField('width', event.target.value)} placeholder="640, 50%, auto" />
+        </label>
+        <div className="ob-image-ratio">
+          <label>
+            <span>{t('toolbar.imageForm.height')}</span>
+            <input type="text" value={height} onChange={(event) => changeField('height', event.target.value)} placeholder="360, 50%, auto" />
+          </label>
+          {editingImageKey && (
+            <button
+              type="button"
+              title={t(keepRatio ? 'toolbar.imageForm.free' : 'toolbar.imageForm.locked')}
+              aria-label={t('toolbar.imageForm.locked')}
+              aria-pressed={keepRatio}
+              onClick={() => {
+                const next = !keepRatio;
+                setKeepRatio(next);
+                editor.update(
+                  () => {
+                    const node = $getNodeByKey(editingImageKey);
+                    if (node instanceof ImageNode) node.setKeepRatio(next);
+                  },
+                  { tag: SKIP_DOM_SELECTION_TAG },
+                );
               }}
             >
-              <button className="ob-toolbar-item" onClick={() => openEditModal(activeImageKey)} aria-label={t('toolbar.editImage')}>
-                <i className="ob-icon settings" />
-              </button>
-              <button className="ob-toolbar-item" onClick={() => deleteImageByKey(activeImageKey)} aria-label={t('toolbar.delete')}>
-                <i className="ob-icon delete" />
-              </button>
-            </div>,
-            document.body,
-          )
-        : null}
-    </>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="2.5" />
+                <path d="M7 11V7h4M7 7l3.5 3.5M17 13v4h-4M17 17l-3.5-3.5" />
+              </svg>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="ob-grid-2">
+        <label>
+          <span>{t('toolbar.imageForm.loading')}</span>
+          <select value={loading} onChange={(event) => changeField('loading', event.target.value)}>
+            <option value="lazy">lazy</option>
+            <option value="eager">eager</option>
+          </select>
+        </label>
+        <label>
+          <span>{t('toolbar.imageForm.decoding')}</span>
+          <select value={decoding} onChange={(event) => changeField('decoding', event.target.value)}>
+            <option value="async">async</option>
+            <option value="sync">sync</option>
+            <option value="auto">auto</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="ob-popover-actions">
+        {editingImageKey ? (
+          <button onClick={() => deleteImageByKey(editingImageKey)}>{t('toolbar.delete')}</button>
+        ) : (
+          <button onClick={insertImage} disabled={!trimOrEmpty(src)}>
+            {t('toolbar.insert')}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

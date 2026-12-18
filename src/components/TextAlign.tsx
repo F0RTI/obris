@@ -3,6 +3,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, FORMAT_ELEMENT_COMMAND, SELECTION_CHANGE_COMMAND } from 'lexical';
 import { mergeRegister } from '@lexical/utils';
 import { useTranslation } from 'react-i18next';
+import { $getSelectedImage } from '../nodes/ImageNode';
 
 type Align = 'left' | 'center' | 'right' | 'justify';
 
@@ -19,6 +20,11 @@ export default function TextAlign({ align, icon }: Props) {
   useEffect(() => {
     const updateActiveState = () => {
       const selection = $getSelection();
+      const image = $getSelectedImage();
+      if (image) {
+        setActive((image.getAttrs()['data-image-align'] ?? 'left') === align);
+        return;
+      }
 
       if (!$isRangeSelection(selection)) {
         setActive(false);
@@ -61,7 +67,14 @@ export default function TextAlign({ align, icon }: Props) {
   return (
     <button
       onClick={() => {
-        editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, align === 'left' ? '' : align);
+        editor.update(() => {
+          const image = $getSelectedImage();
+          if (image) {
+            if (align !== 'justify') image.setAttrs({ ...image.getAttrs(), 'data-image-align': align });
+            return;
+          }
+          editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, align === 'left' ? '' : align);
+        });
       }}
       className={`ob-toolbar-item spaced ${active ? 'active' : ''}`}
       aria-label={t(`toolbar.align.${align}`)}

@@ -4,6 +4,7 @@ import { $createListItemNode, $createListNode } from '@lexical/list';
 import { useEffect } from 'react';
 import { $createParagraphNode, $createTextNode, $getSelection, $isDecoratorNode, $isElementNode, $isRangeSelection, COMMAND_PRIORITY_HIGH, PASTE_COMMAND } from 'lexical';
 import type { LexicalNode } from 'lexical';
+import { prepareTables } from '../tableHtml';
 
 // A backslash is accepted because some Word/Markdown pipelines escape a dash as `\-`.
 const HYPHEN_LIST_ITEM = /^[^\S\r\n]*(?:\\?[-\u2013\u2014])\s+(\S.*?)\s*$/;
@@ -189,6 +190,8 @@ export default function HyphenListPastePlugin() {
         const html = event.clipboardData?.getData('text/html') ?? '';
         const text = event.clipboardData?.getData('text/plain') ?? '';
         const dom = html.trim() !== '' ? new DOMParser().parseFromString(html, 'text/html') : null;
+        const hasTables = dom && prepareTables(dom.body);
+        if (hasTables && !$isRangeSelection($getSelection())) return false;
         const hasWordLists = dom && Array.from(dom.body.children).some((block) => getWordListInfo(block) !== null);
         const convertLists = hasWordLists || hasHyphenListItems(text);
         if (dom && convertLists) {
@@ -196,7 +199,7 @@ export default function HyphenListPastePlugin() {
           convertHyphenParagraphsToLists(dom.body);
         }
         const removedBlankItems = dom && removeBlankListItems(dom.body);
-        if (!convertLists && !removedBlankItems) {
+        if (!convertLists && !removedBlankItems && !hasTables) {
           return false;
         }
 
